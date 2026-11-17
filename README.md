@@ -16,7 +16,7 @@ while the headphone jack works fine.
 
 On a Huawei MateBook 16 (AMD Ryzen 7 5800H) running macOS via OpenCore:
 
-* The audio **codec** (Conexant CX11970, a.k.a. CX8400) works: AppleALC with a custom layout-id (15) + SimpleHDA
+* The audio **codec** (Conexant CX11970, a.k.a. CX8400) works: AppleALC with a custom layout-id (15 for this particular laptop) + SimpleHDA
   gives sound on the headphone jack and, in principle, the speakers.
 * The **speakers were randomly silent** after boot/shutdown, and **always silent after S3 sleep/wake**.
 * A *warm reboot from Windows* fixed it. A cold boot fixed it only sometimes.
@@ -192,7 +192,7 @@ artifact is the built kext.
 | Codec | Conexant CX11970 (CX8400) |
 | Amp | RT9119 behind `HWSP0001` |
 | macOS | Tahoe 26.7.1 |
-| Audio | AppleALC (custom layout-id) + SimpleHDA |
+| Audio | AppleALC (custom layout-id (15 for this particular laptop)) + SimpleHDA |
 | VoodooI2C | 2.9.1 (VoodooGPIO 1.1) |
 | OpenCore | 1.0.8 |
 

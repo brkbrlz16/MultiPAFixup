@@ -16,7 +16,7 @@ while the headphone jack works fine.
 
 On a Huawei MateBook 16 (AMD Ryzen 7 5800H) running macOS via OpenCore:
 
-* The audio **codec** (Conexant CX11970, a.k.a. CX8400) works: AppleALC with a custom layout-id + SimpleHDA
+* The audio **codec** (Conexant CX11970, a.k.a. CX8400) works: AppleALC with a custom layout-id (15) + SimpleHDA
   gives sound on the headphone jack and, in principle, the speakers.
 * The **speakers were randomly silent** after boot/shutdown, and **always silent after S3 sleep/wake**.
 * A *warm reboot from Windows* fixed it. A cold boot fixed it only sometimes.
@@ -194,13 +194,13 @@ artifact is the built kext.
 | macOS | Tahoe 26.7.1 |
 | Audio | AppleALC (custom layout-id) + SimpleHDA |
 | VoodooI2C | 2.9.1 (VoodooGPIO 1.1) |
-| OpenCore | _fill in your version_ |
+| OpenCore | 1.0.8 |
 
 Verified: speakers work after cold boot (amp in default state) and after S3 sleep/wake; headphone jack unaffected.
 
 ## Credits & AI disclosure
 
-* **Burak** (project owner): hardware, ACPI/driver/ioreg collection, all testing, register dumps and logs,
+* **Me** (project owner): hardware, ACPI/driver/ioreg collection, all testing, register dumps and logs,
   and direction of the investigation.
 * **Claude** (AI assistant by Anthropic): analysis of the DSDT, ioreg and Windows driver package; design of the
   methodology; the kext source, build tooling and documentation.
@@ -221,8 +221,7 @@ Prior art and references:
 
 ## License
 
-_To be chosen by the maintainer before publishing._ Note that VoodooI2C is GPL-licensed and this kext links
-against it, so pick a compatible license.
+VoodooI2C is GPL-licensed and this kext links against it. So, to comply with it, this program is also protected by the GPL license.
 
 ## Disclaimer
 

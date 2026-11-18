@@ -6,17 +6,35 @@ OSDefineMetaClassAndStructors(MultiPAFixup, IOService)
 static const char *kTagBoot = "boot";
 static const char *kTagWake = "wake";
 
-// Registers that the Windows driver leaves set (read from the amp after a Windows session) and that
-// differ from the amp's power-on defaults. width = bytes, big-endian on the wire. Register 0x05 last.
-struct Item { UInt8 reg; UInt8 width; UInt32 val; };
+// Register values the Windows driver leaves set on this laptop, in the order Windows writes them
+// (register 0x05 = SHUTDOWN bit, written last). Multi-byte values are big-endian on the wire.
+//   group 0 = core settings (v1.0 behaviour)
+//   group 1 = speaker EQ: three biquads per channel, 20-byte blocks b0,b1,b2,a1,a2 (RT9119 datasheet, 0x20..0x2B
+//             = CH1 BQ1..12, 0x40.. = CH2). Windows uses a 100 Hz high-pass plus two small dips (~700 Hz, ~8 kHz).
+//   group 2 = extras Windows also writes: 0xD8 (de-pop circuit) and 0xD9 (under-voltage protection options)
+struct Item { UInt8 reg; UInt8 len; UInt8 group; UInt8 data[20]; };
+#define BQ(r, b0, b1, b2, a1, a2) { r, 20, 1, { \
+    (UInt8)((b0)>>24),(UInt8)((b0)>>16),(UInt8)((b0)>>8),(UInt8)(b0), \
+    (UInt8)((b1)>>24),(UInt8)((b1)>>16),(UInt8)((b1)>>8),(UInt8)(b1), \
+    (UInt8)((b2)>>24),(UInt8)((b2)>>16),(UInt8)((b2)>>8),(UInt8)(b2), \
+    (UInt8)((a1)>>24),(UInt8)((a1)>>16),(UInt8)((a1)>>8),(UInt8)(a1), \
+    (UInt8)((a2)>>24),(UInt8)((a2)>>16),(UInt8)((a2)>>8),(UInt8)(a2) } }
 static const Item kItems[] = {
-    { 0x07, 2, 0x0200 },
-    { 0x02, 1, 0x06 },
-    { 0x06, 1, 0x08 },
-    { 0x0e, 1, 0x01 },
-    { 0x10, 1, 0x21 },
-    { 0x18, 1, 0x18 },
-    { 0x05, 1, 0x01 },
+    { 0x02, 1, 0, { 0x06 } },          // I2S format: 24-bit I2S
+    { 0x06, 1, 0, { 0x08 } },          // over-current fault: latch
+    { 0x07, 2, 0, { 0x02, 0x00 } },    // master volume 0x0200 (= -8 dB)
+    { 0x0e, 1, 0, { 0x01 } },          // class-D output gain 3.5x
+    { 0x10, 1, 0, { 0x21 } },          // DC protection enabled
+    { 0xd8, 1, 2, { 0x01 } },          // de-pop circuit off (as Windows / Richtek init sequence)
+    { 0xd9, 1, 2, { 0x00 } },          // UVP options as Windows
+    { 0x18, 1, 0, { 0x18 } },          // EQ L/R link on
+    BQ(0x20, 0x007ed20d, 0x03025be5, 0x007ed20d, 0x00fda153, 0x0382591d),
+    BQ(0x21, 0x007ec228, 0x03069449, 0x007b9161, 0x00f96bb7, 0x0385ac76),
+    BQ(0x22, 0x00782258, 0x03a69926, 0x00520011, 0x005966da, 0x03b5dd96),
+    BQ(0x40, 0x007ed20d, 0x03025be5, 0x007ed20d, 0x00fda153, 0x0382591d),
+    BQ(0x41, 0x007ec228, 0x03069449, 0x007b9161, 0x00f96bb7, 0x0385ac76),
+    BQ(0x42, 0x00782258, 0x03a69926, 0x00520011, 0x005966da, 0x03b5dd96),
+    { 0x05, 1, 0, { 0x01 } },          // SHUTDOWN = 0: amplifier on (last)
 };
 
 IOReturn MultiPAFixup::readReg(UInt8 reg, UInt8 *out, UInt16 len) {
@@ -24,49 +42,71 @@ IOReturn MultiPAFixup::readReg(UInt8 reg, UInt8 *out, UInt16 len) {
     return nub->writeReadI2C(&a, 1, out, len);
 }
 
-static UInt32 beVal(const UInt8 *p, int w) {
-    UInt32 v = 0;
-    for (int i = 0; i < w; i++) v = (v << 8) | p[i];
-    return v;
+// Group switches come from the personality in Info.plist (EnableEQ default true, EnableExtras default false).
+static bool groupOn(OSObject *prop, bool dflt) {
+    if (prop == kOSBooleanTrue) return true;
+    if (prop == kOSBooleanFalse) return false;
+    return dflt;
 }
 
 // Writes only the registers that are not already correct, then reads each back.
-// Returns true when every register holds its target value afterwards.
-bool MultiPAFixup::apply(int *written) {
+// Returns true when every enabled register holds its target value afterwards.
+bool MultiPAFixup::apply(int *written, bool *eqBad) {
+    bool eqOn = groupOn(getProperty("EnableEQ"), true);
+    bool extraOn = groupOn(getProperty("EnableExtras"), false);
     bool allOk = true;
     *written = 0;
+    *eqBad = false;
     for (size_t i = 0; i < sizeof(kItems) / sizeof(kItems[0]); i++) {
         const Item &it = kItems[i];
-        UInt8 cur[4] = {0};
-        if (readReg(it.reg, cur, it.width) != kIOReturnSuccess) { allOk = false; continue; }
-        if (beVal(cur, it.width) == it.val) continue;
+        if (it.group == 1 && !eqOn) continue;
+        if (it.group == 2 && !extraOn) continue;
+        UInt8 cur[20] = {0};
+        if (readReg(it.reg, cur, it.len) != kIOReturnSuccess) { allOk = false; if (it.group == 1) *eqBad = true; continue; }
+        if (memcmp(cur, it.data, it.len) == 0) continue;
 
-        UInt8 w[5];
+        UInt8 w[21];
         w[0] = it.reg;
-        for (int k = 0; k < it.width; k++) w[1 + k] = (it.val >> (8 * (it.width - 1 - k))) & 0xFF;
-        IOReturn rw = nub->writeI2C(w, 1 + it.width);
+        memcpy(w + 1, it.data, it.len);
+        IOReturn rw = nub->writeI2C(w, 1 + it.len);
         IOSleep(5);
-        UInt8 rb[4] = {0};
-        IOReturn rr = readReg(it.reg, rb, it.width);
-        if (rw == kIOReturnSuccess && rr == kIOReturnSuccess && beVal(rb, it.width) == it.val) (*written)++;
-        else allOk = false;
+        UInt8 rb[20] = {0};
+        IOReturn rr = readReg(it.reg, rb, it.len);
+        if (rw == kIOReturnSuccess && rr == kIOReturnSuccess && memcmp(rb, it.data, it.len) == 0) (*written)++;
+        else { allOk = false; if (it.group == 1) *eqBad = true; }
     }
     return allOk;
+}
+
+// If an EQ block could not be written correctly, put every EQ biquad back to the flat power-on default
+// (b0 = 1.0, all other coefficients 0) so the amp is never left with a half-programmed filter.
+void MultiPAFixup::restoreFlatEQ() {
+    static const UInt8 flat[20] = { 0x00,0x80,0x00,0x00, 0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0 };
+    for (size_t i = 0; i < sizeof(kItems) / sizeof(kItems[0]); i++) {
+        if (kItems[i].group != 1) continue;
+        UInt8 w[21];
+        w[0] = kItems[i].reg;
+        memcpy(w + 1, flat, 20);
+        nub->writeI2C(w, 21);
+        IOSleep(5);
+    }
 }
 
 void MultiPAFixup::run(const char *tag) {
     if (getProperty("Enable") == kOSBooleanFalse) { setProperty("Status", "disabled"); return; }
     IOLockLock(lock);
     int written = 0, attempt = 0;
-    bool ok = false;
+    bool ok = false, eqBad = false;
     // The I2C controller can need a moment after wake, so retry a few times.
     for (attempt = 1; attempt <= 8; attempt++) {
-        ok = apply(&written);
+        ok = apply(&written, &eqBad);
         if (ok) break;
         IOSleep(400);
     }
-    char msg[96];
-    snprintf(msg, sizeof(msg), "%s: %s (attempt %d, %d reg written)", tag, ok ? "OK" : "FAILED", attempt > 8 ? 8 : attempt, written);
+    if (!ok && eqBad) restoreFlatEQ();
+    char msg[112];
+    snprintf(msg, sizeof(msg), "%s: %s%s (attempt %d, %d reg written)", tag, ok ? "OK" : "FAILED",
+             (!ok && eqBad) ? " [EQ failed, flat EQ restored]" : "", attempt > 8 ? 8 : attempt, written);
     setProperty("Status", msg);
     IOLockUnlock(lock);
 }
@@ -95,7 +135,7 @@ bool MultiPAFixup::start(IOService *provider) {
     registerPowerDriver(this, states, 2);
     pmReady = true;
 
-    setProperty("MultiPAFixupVersion", "1.0.0");
+    setProperty("MultiPAFixupVersion", "1.1.0");
     uint64_t dl;
     clock_interval_to_deadline(1000, kMillisecondScale, &dl);
     thread_call_enter1_delayed(tcBoot, (thread_call_param_t)kTagBoot, dl);

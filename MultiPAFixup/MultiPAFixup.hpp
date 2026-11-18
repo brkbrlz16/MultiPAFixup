@@ -26,7 +26,8 @@ private:
     bool firstPower {true};
 
     IOReturn readReg(UInt8 reg, UInt8 *out, UInt16 len);
-    bool apply(int *written);
+    bool apply(int *written, bool *eqBad);
+    void restoreFlatEQ();
     void run(const char *tag);
     static void tcEntry(thread_call_param_t self, thread_call_param_t tag);
 };

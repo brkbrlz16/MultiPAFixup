@@ -8,8 +8,8 @@
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
 	<key>CFBundleName</key><string>MultiPAFixup</string>
 	<key>CFBundlePackageType</key><string>KEXT</string>
-	<key>CFBundleShortVersionString</key><string>1.0.0</string>
-	<key>CFBundleVersion</key><string>1.0.0</string>
+	<key>CFBundleShortVersionString</key><string>1.1.0</string>
+	<key>CFBundleVersion</key><string>1.1.0</string>
 	<key>IOKitPersonalities</key>
 	<dict>
 		<key>MultiPAFixup</key>
@@ -22,6 +22,8 @@
 				<key>i2cAddress</key><integer>26</integer>
 			</dict>
 			<key>Enable</key><true/>
+			<key>EnableEQ</key><true/>
+			<key>EnableExtras</key><false/>
 			<key>IOProbeScore</key><integer>10000</integer>
 		</dict>
 	</dict>

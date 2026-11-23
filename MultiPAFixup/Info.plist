@@ -23,7 +23,7 @@
 			</dict>
 			<key>Enable</key><true/>
 			<key>EnableEQ</key><true/>
-			<key>EnableExtras</key><false/>
+			<key>EnableExtras</key><true/>
 			<key>IOProbeScore</key><integer>10000</integer>
 		</dict>
 	</dict>

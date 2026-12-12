@@ -20,7 +20,7 @@ boot or after S3 sleep, while the headphone jack works.
 ## The problem
 
 On a Huawei MateBook 16 (AMD) running macOS through OpenCore, with a working audio codec (AppleALC custom
-layout-id 15 + SimpleHDA):
+layout-id 16 + SimpleHDA):
 
 * speakers were **randomly silent after boot/shutdown** and **always silent after S3 sleep**;
 * a *warm reboot from Windows* brought them back; a cold boot sometimes did;
@@ -191,7 +191,7 @@ workflow; the artifact is the kext.
 | Laptop | Huawei MateBook 16, AMD Ryzen 7 5800H |
 | Codec / amp | Conexant CX11970 (CX8400) / RT9119 behind `HWSP0001` |
 | macOS | Tahoe 26.7.1 |
-| Audio | AppleALC (custom layout-id 15) + SimpleHDA |
+| Audio | AppleALC (custom layout-id 16) + SimpleHDA |
 | VoodooI2C | 2.9.1 (VoodooGPIO 1.1) |
 | OpenCore | 1.0.8 |
 

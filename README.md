@@ -1,13 +1,13 @@
 # MultiPAFixup
 
-**Speakers on macOS for Huawei laptops with the "MultiPA" amplifier: working at every boot and after every sleep/wake.**
+**Speakers on macOS for Huawei laptops with the "MultiPA" I2C smart amplifier: working at every boot and after every sleep/wake.**
 
 A small kernel extension (a satellite of [VoodooI2C](https://github.com/VoodooI2C/VoodooI2C)) that
 re-initialises the I2C-controlled speaker amplifier (RT9119, ACPI `HWSP0001`) which, on these laptops, only the
 Windows driver knows how to set up. Without it the internal speakers are silent on macOS (and Linux) after a cold
 boot or after S3 sleep, while the headphone jack works.
 
-> **Status:** works on the author's Huawei MateBook 16 (AMD Ryzen 7 5800H) on macOS Tahoe.
+> **Status:** works on my Huawei MateBook 16 (AMD Ryzen 7 5800H) on macOS Tahoe.
 > **Not tested on any other model.** Read [Before you use it](#before-you-use-it).
 > **Written with AI assistance**: see [Credits & AI disclosure](#credits--ai-disclosure).
 
@@ -20,7 +20,7 @@ boot or after S3 sleep, while the headphone jack works.
 ## The problem
 
 On a Huawei MateBook 16 (AMD) running macOS through OpenCore, with a working audio codec (AppleALC custom
-layout-id + SimpleHDA):
+layout-id 15 + SimpleHDA):
 
 * speakers were **randomly silent after boot/shutdown** and **always silent after S3 sleep**;
 * a *warm reboot from Windows* brought them back; a cold boot sometimes did;
@@ -48,7 +48,7 @@ The Windows driver re-programs it at every power-up. **Nothing in ACPI does this
 so the amp sits in its power-on default state (output off) and the speakers stay silent.
 
 That explains every symptom: a warm reboot from Windows leaves the amp powered *and configured*; a cold boot or S3
-wipes it; the headphone jack bypasses the amp entirely.
+wipes it; the headphone jack bypasses the amp entirely so it always outputs sound.
 
 ## The fix
 
@@ -150,12 +150,12 @@ Changes need a reboot. If you ever rebuild the kext, check these flags are still
 
 * **One machine tested.** See [Before you use it](#before-you-use-it).
 * **Quieter / less "rich" than Windows.** The amp's own gain registers already match Windows, so the difference
-  comes earlier in the chain: Windows ships Nahimic/Senary/Huawei audio effects (APOs: EQ, loudness, limiter) that
+  comes earlier in the chain: Huawei's Windows driver ships Senary/Huawei audio effects (APOs: EQ, loudness, limiter) that
   macOS lacks. A system-wide software EQ on macOS is the safe lever; raising the amp's master volume is not.
 * **Not replicated:** registers `0xC1`–`0xC4`, `0xD4`, `0xDF`–`0xE7` (they look like status/measurement
   readouts, not settings), and Windows' runtime handling (idle power-down, fault interrupts, per-stream power).
-* **No sound before the kext loads**, e.g. the OpenCore boot chime cannot play through the speakers unless the amp
-  happens to be configured already.
+* **No sound before the kext loads (sometimes)**, e.g. the OpenCore boot chime may not play through the speakers unless the amp
+  happens to be configured already before macOS or Windows boots.
 
 ## How it was found
 
@@ -191,21 +191,21 @@ workflow; the artifact is the kext.
 | Laptop | Huawei MateBook 16, AMD Ryzen 7 5800H |
 | Codec / amp | Conexant CX11970 (CX8400) / RT9119 behind `HWSP0001` |
 | macOS | Tahoe 26.7.1 |
-| Audio | AppleALC (custom layout-id) + SimpleHDA |
+| Audio | AppleALC (custom layout-id 15) + SimpleHDA |
 | VoodooI2C | 2.9.1 (VoodooGPIO 1.1) |
-| OpenCore | _fill in your version_ |
+| OpenCore | 1.0.8 |
 
 Verified: speakers work after a cold boot and after S3 sleep/wake; headphones unaffected; no distortion; no
 start-up crack with `EnableExtras`; in daily use for weeks.
 
 ## Credits & AI disclosure
 
-* **<YOUR NAME>** (project owner): hardware, collecting ACPI tables/ioreg/driver package, all testing, register dumps
+* **brkbrlz16** (me): hardware, collecting ACPI tables/ioreg/driver package, all testing, register dumps
   and logs, and direction of the investigation.
 * **Claude** (AI assistant by Anthropic): analysis of the DSDT, ioreg, Windows driver and datasheet; methodology; kext
   source, build tooling and documentation.
 
-**This project was written with the help of AI.** It was iterated against real hardware by the owner, but it is
+**This project was written with the help of AI.** It was iterated against real hardware by me, but it is
 kernel-level code that drives audio hardware: review it and use it at your own risk.
 
 References:

@@ -5,7 +5,7 @@ set -e
 cd "$(dirname "$0")"
 mkdir -p build deps
 [ -d deps/MacKernelSDK ] || git clone --depth 1 https://github.com/acidanthera/MacKernelSDK deps/MacKernelSDK
-[ -d deps/VoodooI2C ]    || git clone --depth 1 --branch master --recursive https://github.com/VoodooI2C/VoodooI2C deps/VoodooI2C
+[ -d deps/VoodooI2C ]    || git clone --depth 1 --branch 2.9.1 --recursive https://github.com/VoodooI2C/VoodooI2C deps/VoodooI2C
 SDK="$PWD/deps/MacKernelSDK"
 
 # Every folder in VoodooI2C (and its submodules) that holds headers

@@ -6,7 +6,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build kext
-        run: ./build.sh
+        run: bash ./build.sh
       - name: Zip
         run: cd build && zip -qr MultiPAFixup.kext.zip MultiPAFixup.kext
       - uses: actions/upload-artifact@v4
